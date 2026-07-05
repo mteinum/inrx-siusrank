@@ -55,7 +55,8 @@ public sealed record InrxStarter(
     string DmClass,
     string OvelseName,
     string StevneName,
-    string Comment = "");
+    string Comment = "",
+    string TeamName = "");
 
 public sealed record SiusRankStarter(
     string StartNumber,

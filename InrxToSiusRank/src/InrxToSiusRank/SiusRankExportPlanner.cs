@@ -67,8 +67,9 @@ internal static class SiusRankExportPlanner
             .Select(item => StarterMapper.Map(
                 item.Starter with { KmNmClass = item.EffectiveClass },
                 siusGroupOverride: null,
-                includeClubTeam: true,
-                startNumber: startNumbers[item.Starter.DeltakerId]))
+                includeClubTeam: false,
+                startNumber: startNumbers[item.Starter.DeltakerId],
+                eventTeam: item.Starter.TeamName))
             .ToList();
 
         ExportValidator.ValidateShooterGroups(rows, shooterGroupsTemplate);

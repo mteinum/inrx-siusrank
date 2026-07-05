@@ -3,6 +3,8 @@
 *.user
 *.suo
 .DS_Store
+__pycache__/
+*.py[cod]
 
 # Local inrX/SIUS data and generated exports. Keep the public repo code-only.
 *.db

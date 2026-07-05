@@ -130,6 +130,22 @@ public sealed class SiusRankCsvWriterTests
     }
 
     [Fact]
+    public void Mapper_prefers_event_team_over_club_short_name()
+    {
+        var starter = CreateStarter(clubShortName: "KPS", clubName: "Kristiansand Pistolskyttere");
+
+        var row = StarterMapper.Map(
+            starter,
+            siusGroupOverride: null,
+            includeClubTeam: true,
+            startNumber: "26001",
+            eventTeam: "Greipstad");
+
+        Assert.Equal("Greipstad", row.Team);
+        Assert.Equal("Greipstad", row.TeamDisplay);
+    }
+
+    [Fact]
     public void Mapper_does_not_export_inrx_comment()
     {
         var starter = CreateStarter(comment: "Våpendeling; deler pistol med annen skytter");

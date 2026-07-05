@@ -36,6 +36,39 @@ public sealed class SiusRankCsvExportRunnerTests
     }
 
     [Fact]
+    public void Run_exports_event_team_name_instead_of_club_name()
+    {
+        using var database = TempInrxDatabase.Create();
+        using var output = TempDirectory.Create();
+
+        var result = SiusRankCsvExportRunner.Run(new SiusRankCsvExportOptions(
+            DatabasePath: database.Path,
+            StevneId: 410,
+            StevneIds: [],
+            EventDate: null,
+            EventName: null,
+            OvelseId: 9,
+            OvelseName: null,
+            ShooterGroupsTemplatePath: null,
+            OutputDirectory: output.Path,
+            EncodingName: CsvEncoding.Utf8Bom));
+
+        var csv = File.ReadAllText(Assert.Single(result.Files).OutputPath);
+        var rows = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)
+            .Skip(1)
+            .Select(line => line.Split(';'))
+            .ToList();
+        var teamShooter = rows.Single(row => row[4] == "AASEN Anne");
+        var nonTeamShooter = rows.Single(row => row[4] == "BERG Bjarne");
+
+        Assert.Equal("Greipstad", teamShooter[19]);
+        Assert.Equal("Greipstad", teamShooter[20]);
+        Assert.Equal(string.Empty, nonTeamShooter[19]);
+        Assert.Equal(string.Empty, nonTeamShooter[20]);
+        Assert.DoesNotContain(rows, row => row[19] == "KPS" || row[20] == "KPS");
+    }
+
+    [Fact]
     public void Run_can_split_nm_silhouette_into_final_events_and_combined_non_final_event()
     {
         using var database = TempInrxDatabase.Create();
@@ -344,6 +377,17 @@ public sealed class SiusRankCsvExportRunnerTests
                     navn TEXT NOT NULL,
                     sort INTEGER NOT NULL
                 );
+                CREATE TABLE Lag (
+                    Id INTEGER PRIMARY KEY,
+                    MklasseId INTEGER NOT NULL,
+                    OvelseDefId INTEGER NOT NULL,
+                    StevneId INTEGER NOT NULL,
+                    mestDm INTEGER NOT NULL DEFAULT 0,
+                    mestKm INTEGER NOT NULL DEFAULT 0,
+                    mestNm INTEGER NOT NULL DEFAULT 0,
+                    navn TEXT NOT NULL DEFAULT '',
+                    mix INTEGER NOT NULL DEFAULT 0
+                );
                 CREATE TABLE StartLag (
                     Id INTEGER PRIMARY KEY,
                     nr INTEGER NOT NULL,
@@ -358,6 +402,10 @@ public sealed class SiusRankCsvExportRunnerTests
                     KlasseId INTEGER NOT NULL,
                     MklasseId1 INTEGER NULL,
                     MklasseId2 INTEGER NULL,
+                    lag1active INTEGER NOT NULL DEFAULT 0,
+                    lag2active INTEGER NOT NULL DEFAULT 0,
+                    lagId1 INTEGER NOT NULL DEFAULT -1,
+                    lagId2 INTEGER NOT NULL DEFAULT -1,
                     startLagId INTEGER NOT NULL,
                     standplass INTEGER NOT NULL,
                     skivenrFra TEXT NOT NULL,
@@ -400,6 +448,9 @@ public sealed class SiusRankCsvExportRunnerTests
                 INSERT INTO StartLag (Id, nr, dato)
                 VALUES (1, 1, '2026-07-11 09:00:00');
 
+                INSERT INTO Lag (Id, MklasseId, OvelseDefId, StevneId, mestNm, navn)
+                VALUES (1, 1, 9, 410, 1, 'Greipstad');
+
                 INSERT INTO Deltaker (Id, nsfId, medlemsnr, fnavn, enavn, foedselsaar, gender, land)
                 VALUES (100, '900100', '', 'Anne', 'Aasen', '1980-01-01', 'K', 'NOR'),
                        (101, '900101', '', 'Bjarne', 'Berg', '1960-01-01', 'M', 'NOR'),
@@ -411,16 +462,16 @@ public sealed class SiusRankCsvExportRunnerTests
 
                 INSERT INTO Resultat (
                     Id, StevneId, OvelseDefId, DeltakerId, KlubbId, KlasseId, MklasseId1, MklasseId2,
-                    startLagId, standplass, skivenrFra, skivenrTil, kommentar)
+                    lag1active, lagId1, startLagId, standplass, skivenrFra, skivenrTil, kommentar)
                 VALUES
-                    (1000, 410, 9, 100, 1, 1, 1, NULL, 1, 1, '', '', ''),
-                    (1001, 410, 9, 101, 1, 1, 2, NULL, 1, 2, '', '', ''),
-                    (1002, 410, 11, 100, 1, 1, 1, NULL, 1, 2, '', '', ''),
-                    (1003, 410, 11, 102, 1, 1, 3, NULL, 1, 4, '', '', ''),
-                    (1004, 410, 11, 103, 1, 1, 2, NULL, 1, 7, '', '', ''),
-                    (1005, 410, 11, 104, 1, 1, 4, NULL, 1, 9, '', '', ''),
-                    (1006, 410, 11, 105, 1, 1, 5, NULL, 1, 12, '', '', ''),
-                    (1007, 410, 18, 106, 1, 1, 6, NULL, 1, 1, '', '', '');
+                    (1000, 410, 9, 100, 1, 1, 1, NULL, 1, 1, 1, 1, '', '', ''),
+                    (1001, 410, 9, 101, 1, 1, 2, NULL, 0, -1, 1, 2, '', '', ''),
+                    (1002, 410, 11, 100, 1, 1, 1, NULL, 0, -1, 1, 2, '', '', ''),
+                    (1003, 410, 11, 102, 1, 1, 3, NULL, 0, -1, 1, 4, '', '', ''),
+                    (1004, 410, 11, 103, 1, 1, 2, NULL, 0, -1, 1, 7, '', '', ''),
+                    (1005, 410, 11, 104, 1, 1, 4, NULL, 0, -1, 1, 9, '', '', ''),
+                    (1006, 410, 11, 105, 1, 1, 5, NULL, 0, -1, 1, 12, '', '', ''),
+                    (1007, 410, 18, 106, 1, 1, 6, NULL, 0, -1, 1, 1, '', '', '');
                 """;
             command.ExecuteNonQuery();
         }

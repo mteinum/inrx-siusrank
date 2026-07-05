@@ -273,6 +273,29 @@ public sealed class InrxRepository : IDisposable
         var commentExpression = HasColumn("Resultat", "kommentar")
             ? "r.kommentar"
             : "''";
+        var hasTeamColumns =
+            HasTable("Lag") &&
+            HasColumn("Resultat", "lag1active") &&
+            HasColumn("Resultat", "lagId1") &&
+            HasColumn("Resultat", "lag2active") &&
+            HasColumn("Resultat", "lagId2");
+        var teamNameExpression = hasTeamColumns
+            ? """
+                CASE
+                    WHEN COALESCE(r.lag1active, 0) <> 0 AND COALESCE(r.lagId1, -1) > 0 AND l1.Id IS NOT NULL AND COALESCE(l1.mestNm, 0) <> 0 THEN l1.navn
+                    WHEN COALESCE(r.lag2active, 0) <> 0 AND COALESCE(r.lagId2, -1) > 0 AND l2.Id IS NOT NULL AND COALESCE(l2.mestNm, 0) <> 0 THEN l2.navn
+                    WHEN COALESCE(r.lag1active, 0) <> 0 AND COALESCE(r.lagId1, -1) > 0 AND l1.Id IS NOT NULL THEN l1.navn
+                    WHEN COALESCE(r.lag2active, 0) <> 0 AND COALESCE(r.lagId2, -1) > 0 AND l2.Id IS NOT NULL THEN l2.navn
+                    ELSE ''
+                END
+              """
+            : "''";
+        var teamJoins = hasTeamColumns
+            ? """
+            LEFT JOIN Lag l1 ON l1.Id = r.lagId1
+            LEFT JOIN Lag l2 ON l2.Id = r.lagId2
+            """
+            : string.Empty;
         using var command = _connection.CreateCommand();
         command.CommandText =
             $"""
@@ -297,6 +320,7 @@ public sealed class InrxRepository : IDisposable
                 km.navn           AS KmNmClass,
                 dm.navn           AS DmClass,
                 {commentExpression} AS Comment,
+                {teamNameExpression} AS TeamName,
                 od.navn           AS OvelseName,
                 s.navn            AS StevneName
             FROM Resultat r
@@ -308,6 +332,7 @@ public sealed class InrxRepository : IDisposable
             LEFT JOIN Mklasse km ON km.Id = r.MklasseId1
             LEFT JOIN Mklasse dm ON dm.Id = r.MklasseId2
             LEFT JOIN StartLag sl ON sl.Id = r.startLagId
+            {teamJoins}
             WHERE r.StevneId = $stevneId
               AND r.OvelseDefId = $ovelseDefId
             ORDER BY
@@ -345,7 +370,8 @@ public sealed class InrxRepository : IDisposable
                 DmClass: GetString(reader, "DmClass"),
                 Comment: GetString(reader, "Comment"),
                 OvelseName: GetString(reader, "OvelseName"),
-                StevneName: GetString(reader, "StevneName")));
+                StevneName: GetString(reader, "StevneName"),
+                TeamName: GetString(reader, "TeamName")));
         }
 
         return starters;
@@ -367,6 +393,21 @@ public sealed class InrxRepository : IDisposable
         }
 
         return false;
+    }
+
+    private bool HasTable(string tableName)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT 1
+            FROM sqlite_master
+            WHERE type = 'table'
+              AND name = $tableName COLLATE NOCASE
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$tableName", tableName);
+        return command.ExecuteScalar() is not null;
     }
 
     private static StevneInfo ReadStevne(IDataRecord reader) =>

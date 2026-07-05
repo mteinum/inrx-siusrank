@@ -8,7 +8,8 @@ public static class StarterMapper
         InrxStarter starter,
         string? siusGroupOverride,
         bool includeClubTeam,
-        string startNumber)
+        string startNumber,
+        string? eventTeam = null)
     {
         var resolvedStartNumber = ResolveStartNumber(starter, startNumber);
         var bibNumber = resolvedStartNumber;
@@ -20,7 +21,11 @@ public static class StarterMapper
         var displayName = string.IsNullOrWhiteSpace(firstName)
             ? upperLastName
             : $"{upperLastName} {firstName}";
-        var team = includeClubTeam ? FirstNonEmpty(starter.ClubShortName, starter.ClubName) : string.Empty;
+        var team = FirstNonEmpty(eventTeam ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(team) && includeClubTeam)
+        {
+            team = FirstNonEmpty(starter.ClubShortName, starter.ClubName);
+        }
         var group = string.IsNullOrWhiteSpace(siusGroupOverride)
             ? SiusRankShooterGroupName.ForImport(starter.KmNmClass)
             : siusGroupOverride.Trim();
